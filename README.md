@@ -19,7 +19,7 @@
   </p>
 
   <p>
-    <img alt="Chrome users" src="https://img.shields.io/chrome-web-store/users/hmjojciemhnfkjnilakhehkgkhkplbdo?label=Chrome%20users&amp;color=34A853&amp;style=for-the-badge">
+    <img alt="Chrome users" src="https://img.shields.io/badge/Chrome%20users-460-34A853?style=for-the-badge">
     <img alt="Firefox users" src="https://img.shields.io/amo/users/overcite?label=Firefox%20users&amp;color=FF7139&amp;style=for-the-badge">
     <img alt="VS Code installs" src="https://img.shields.io/badge/VS%20Code%20installs-160-007ACC?style=for-the-badge">
   </p>

@@ -44,25 +44,40 @@ async function fetchMarketplaceInstallCount() {
   return Math.trunc(installCount);
 }
 
-async function updateReadmeInstallCount(installCount) {
-  const readme = await fs.readFile(README_PATH, "utf8");
-  const badgePattern =
-    /(https:\/\/img\.shields\.io\/badge\/VS%20Code%20installs-)(\d+)(-007ACC\?style=for-the-badge)/;
-
-  if (!badgePattern.test(readme)) {
-    throw new Error("Could not find the VS Code installs badge in README.md");
+async function fetchChromeUsers() {
+  const url = "https://chromewebstore.google.com/detail/overcite/hmjojciemhnfkjnilakhehkgkhkplbdo?hl=en";
+  const response = await fetch(url, { signal: AbortSignal.timeout(15000) });
+  if (!response.ok) throw new Error(`Chrome Web Store returned ${response.status}`);
+  const html = await response.text();
+  if (!html.includes("<title>OverCite - Chrome Web Store</title>")) {
+    throw new Error("Unexpected Chrome Web Store page");
   }
-
-  const nextReadme = readme.replace(badgePattern, `$1${installCount}$3`);
-  if (nextReadme === readme) {
-    console.log(`README already shows VS Code installs: ${installCount}`);
-    return false;
-  }
-
-  await fs.writeFile(README_PATH, nextReadme);
-  console.log(`Updated README VS Code installs to ${installCount}`);
-  return true;
+  // Google can put the number and the unit in separate spans.
+  const text = html.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<[^>]+>|&nbsp;|&#160;/gi, " ");
+  const match = text.match(/(?:^|\s)(\d{1,3}(?:,\d{3})+|\d+)\s+users?\b/i);
+  if (!match) throw new Error("Could not find the Chrome user count");
+  return Number(match[1].replaceAll(",", ""));
 }
 
-const installCount = await fetchMarketplaceInstallCount();
-await updateReadmeInstallCount(installCount);
+const counters = [
+  ["Chrome%20users", "34A853", fetchChromeUsers],
+  ["VS%20Code%20installs", "007ACC", fetchMarketplaceInstallCount]
+];
+
+const results = await Promise.allSettled(counters.map(([, , getCount]) => getCount()));
+const original = await fs.readFile(README_PATH, "utf8");
+let readme = original;
+for (const [index, [label, color]] of counters.entries()) {
+  const result = results[index];
+  const count = result.value;
+  if (!Number.isSafeInteger(count) || count < 0) {
+    console.warn(`::warning::Keeping previous ${decodeURIComponent(label)} count. ${result.reason?.message ?? "Invalid count"}`);
+    continue;
+  }
+  const pattern = new RegExp(`https://img\\.shields\\.io/badge/${label}-\\d+-${color}\\?style=for-the-badge`);
+  if (!pattern.test(readme)) throw new Error(`Missing README badge for ${label}`);
+  readme = readme.replace(pattern, `https://img.shields.io/badge/${label}-${count}-${color}?style=for-the-badge`);
+  console.log(`${decodeURIComponent(label)}: ${count}`);
+}
+if (readme !== original) await fs.writeFile(README_PATH, readme);
